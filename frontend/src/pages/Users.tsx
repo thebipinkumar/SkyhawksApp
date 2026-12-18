@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../utils/api';
 import { User, Role, PendingUser } from '../types';
 import { useAuth } from '../contexts/AuthContext';
-import { Users as UsersIcon, Trash2, Phone, Mail, Calendar, Clock, CheckCircle, XCircle, KeyRound, X, UserCog, CalendarClock } from 'lucide-react';
+import { Users as UsersIcon, Trash2, Phone, Mail, Calendar, Clock, CheckCircle, XCircle, KeyRound, X, UserCog, CalendarClock, UserX, UserCheck } from 'lucide-react';
 import { formatLastLoginShort, isExpiredSGT } from '../utils/formatters';
 
 const ROLES: Role[] = ['player', 'manager', 'selector', 'admin', 'account_manager'];
@@ -21,7 +21,8 @@ export default function UsersPage() {
   const isAdmin   = myRoles.includes('admin');
   const canManage = myRoles.includes('admin') || myRoles.includes('manager');
 
-  const [tab, setTab] = useState<'members' | 'pending'>('members');
+  const [tab, setTab] = useState<'members' | 'pending' | 'disabled'>('members');
+  const [disabledUsers, setDisabledUsers] = useState<User[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [pending, setPending] = useState<PendingUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,11 +37,13 @@ export default function UsersPage() {
   const [expiryMsg, setExpiryMsg] = useState('');
 
   const loadMembers = () => api.get('/users').then(({ data }) => { setUsers(data); setLoading(false); });
+  const loadDisabled = () => api.get('/users/disabled').then(({ data }) => setDisabledUsers(data));
   const loadPending = () => api.get('/users/pending').then(({ data }) => setPending(data));
 
   useEffect(() => {
     loadMembers();
     if (canManage) loadPending();
+    if (isAdmin) loadDisabled();
   }, []);
 
   const toggleRole = async (userId: number, role: Role, hasRole: boolean) => {
@@ -64,6 +67,26 @@ export default function UsersPage() {
     if (!confirm(`Delete user "${name}"? This cannot be undone.`)) return;
     await api.delete(`/users/${id}`);
     loadMembers();
+  };
+
+  const disableUser = async (id: number, name: string) => {
+    if (!confirm(`Disable "${name}"?\n\nThey will not be able to log in, will stop receiving notifications and announcements, and will be hidden from the public page, team selection and member lists.`)) return;
+    try {
+      await api.patch(`/users/${id}/disable`);
+      await Promise.all([loadMembers(), loadDisabled()]);
+    } catch (err: any) {
+      alert(err.response?.data?.error || 'Failed to disable account');
+    }
+  };
+
+  const enableUser = async (id: number, name: string) => {
+    if (!confirm(`Enable account for "${name}"?`)) return;
+    try {
+      await api.patch(`/users/${id}/enable`);
+      await Promise.all([loadMembers(), loadDisabled()]);
+    } catch (err: any) {
+      alert(err.response?.data?.error || 'Failed to enable account');
+    }
   };
 
   const approve = async (id: number, name: string) => {
@@ -131,7 +154,7 @@ export default function UsersPage() {
 
       {/* Tabs */}
       {canManage && (
-        <div className="flex gap-2 mb-6">
+        <div className="flex gap-2 mb-6 flex-wrap">
           <button onClick={() => setTab('members')}
             className={`px-5 py-2 rounded-full text-sm font-medium transition-colors ${tab === 'members' ? 'bg-blue-700 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
             Active Members ({users.length})
@@ -145,7 +168,49 @@ export default function UsersPage() {
               </span>
             )}
           </button>
+          {isAdmin && (
+            <button onClick={() => setTab('disabled')}
+              className={`px-5 py-2 rounded-full text-sm font-medium transition-colors ${tab === 'disabled' ? 'bg-gray-700 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
+              Disabled ({disabledUsers.length})
+            </button>
+          )}
         </div>
+      )}
+
+      {/* ── Disabled Accounts (admin only) ── */}
+      {tab === 'disabled' && isAdmin && (
+        disabledUsers.length === 0 ? (
+          <div className="card text-center py-16 text-gray-400">
+            <UserX size={48} className="mx-auto mb-3 opacity-30" />
+            <p>No disabled accounts</p>
+          </div>
+        ) : (
+          <div className="grid gap-3">
+            {disabledUsers.map(u => (
+              <div key={u.id} className="card flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-l-4 border-gray-400">
+                <div className="flex items-center gap-4">
+                  <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center text-gray-600 font-bold text-sm flex-shrink-0">
+                    {u.avatar_url
+                      ? <img src={u.avatar_url} alt="" className="w-10 h-10 rounded-full object-cover grayscale" />
+                      : u.name.charAt(0).toUpperCase()}
+                  </div>
+                  <div>
+                    <p className="font-semibold text-gray-700">{u.name}</p>
+                    <div className="flex flex-wrap gap-3 mt-1 text-xs text-gray-500">
+                      <span className="flex items-center gap-1"><Mail size={11} />{u.email}</span>
+                      {u.phone && <span className="flex items-center gap-1"><Phone size={11} />{u.phone}</span>}
+                      <span className="flex items-center gap-1"><Clock size={11} />Last seen {formatLastLoginShort(u.last_login)}</span>
+                    </div>
+                  </div>
+                </div>
+                <button onClick={() => enableUser(u.id, u.name)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg transition-colors flex-shrink-0">
+                  <UserCheck size={14} /> Enable
+                </button>
+              </div>
+            ))}
+          </div>
+        )
       )}
 
       {/* ── Pending Approvals ── */}
@@ -277,6 +342,10 @@ export default function UsersPage() {
                         <button onClick={() => { setResetTarget(u); setResetPw(''); setResetMsg(''); }}
                           className="p-2 text-gray-400 hover:text-blue-600 transition-colors" title="Reset password">
                           <KeyRound size={16} />
+                        </button>
+                        <button onClick={() => disableUser(u.id, u.name)}
+                          className="p-2 text-gray-400 hover:text-amber-600 transition-colors" title="Disable account">
+                          <UserX size={16} />
                         </button>
                         <button onClick={() => deleteUser(u.id, u.name)}
                           className="p-2 text-gray-400 hover:text-red-600 transition-colors" title="Delete user">

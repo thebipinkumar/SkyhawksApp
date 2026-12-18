@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { getDb, row, rows } from '../db/database.js';
-import { signToken, authenticate, AuthRequest } from '../middleware/auth.js';
+import { signToken, authenticate, AuthRequest, disabledAccountMessage } from '../middleware/auth.js';
 import { sendPasswordResetEmail, sendNewMemberNotification } from '../utils/email.js';
 
 const router = Router();
@@ -54,6 +54,7 @@ router.post('/login', async (req: Request, res: Response) => {
   const user = row((await db.execute({ sql: 'SELECT * FROM users WHERE email = ?', args: [email.toLowerCase()] })).rows[0]);
   if (!user || !bcrypt.compareSync(password, user.password_hash)) { res.status(401).json({ error: 'Invalid email or password' }); return; }
   if (user.status === 'pending') { res.status(403).json({ error: 'Your account is awaiting approval from a manager or admin.' }); return; }
+  if (user.status === 'disabled') { res.status(403).json({ error: await disabledAccountMessage(), code: 'ACCOUNT_DISABLED' }); return; }
   if (user.status === 'rejected') { res.status(403).json({ error: 'Your registration was not approved. Please contact the club admin.' }); return; }
 
   // Fetch all roles for this user

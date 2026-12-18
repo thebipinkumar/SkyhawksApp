@@ -40,7 +40,7 @@ router.get('/matches', async (_req: Request, res: Response) => {
 router.get('/about', async (_req: Request, res: Response) => {
   const db = getDb();
   const settings  = row((await db.execute('SELECT * FROM club_settings WHERE id = 1')).rows[0]);
-  const memberRow = (await db.execute('SELECT COUNT(*) as n FROM users')).rows[0];
+  const memberRow = (await db.execute('SELECT COUNT(*) as n FROM users WHERE status = \'active\'')).rows[0];
   const matchRow  = (await db.execute('SELECT COUNT(*) as n FROM matches')).rows[0];
   const wonRow    = (await db.execute(`SELECT COUNT(*) as n FROM matches WHERE status='completed' AND result LIKE 'Won%'`)).rows[0];
   res.json({

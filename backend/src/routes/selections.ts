@@ -36,7 +36,7 @@ router.post('/matches/:matchId/select', authenticate, authorize('selector', 'adm
   const memberSels = rows((await db.execute({
     sql: `SELECT ts.id, ts.match_id, ts.player_id, ts.role_in_match, ts.is_captain, ts.is_vice_captain,
                  u.name as player_name, u.email as player_email, 0 as is_guest, NULL as guest_id
-          FROM team_selections ts JOIN users u ON ts.player_id = u.id WHERE ts.match_id = ?`,
+          FROM team_selections ts JOIN users u ON ts.player_id = u.id WHERE ts.match_id = ? AND u.status = 'active'`,
     args: [req.params.matchId],
   })).rows);
   const guestSels = rows((await db.execute({
@@ -60,7 +60,7 @@ router.post('/matches/:matchId/announce', authenticate, authorize('selector', 'a
   const memberSels = rows((await db.execute({
     sql: `SELECT ts.role_in_match, ts.is_captain, ts.is_vice_captain, u.name as player_name
           FROM team_selections ts JOIN users u ON ts.player_id = u.id
-          WHERE ts.match_id = ? ORDER BY ts.is_captain DESC, ts.is_vice_captain DESC, u.name`,
+          WHERE ts.match_id = ? AND u.status = 'active' ORDER BY ts.is_captain DESC, ts.is_vice_captain DESC, u.name`,
     args: [req.params.matchId],
   })).rows);
   const guestSels = rows((await db.execute({

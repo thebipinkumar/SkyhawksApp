@@ -84,7 +84,7 @@ router.get('/:id', authenticate, async (req: AuthRequest, res: Response) => {
                  u.name as player_name, u.email as player_email, u.avatar_url as player_avatar,
                  0 as is_guest, NULL as guest_id
           FROM team_selections ts JOIN users u ON ts.player_id = u.id
-          WHERE ts.match_id = ?
+          WHERE ts.match_id = ? AND u.status = 'active'
           ORDER BY ts.is_captain DESC, ts.is_vice_captain DESC, u.name`,
     args: [req.params.id],
   })).rows);

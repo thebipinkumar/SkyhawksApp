@@ -1,4 +1,4 @@
-import { useState, FormEvent } from 'react';
+import { useState, useEffect, FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useClub } from '../contexts/ClubContext';
@@ -11,7 +11,8 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => sessionStorage.getItem('loginNotice') ?? '');
+  useEffect(() => { sessionStorage.removeItem('loginNotice'); }, []);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: FormEvent) => {

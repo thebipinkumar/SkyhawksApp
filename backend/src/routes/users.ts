@@ -41,6 +41,33 @@ router.get('/', authenticate, async (_req: AuthRequest, res: Response) => {
   })));
 });
 
+// Disabled accounts list (admin only)
+router.get('/disabled', authenticate, authorize('admin'), async (_req: AuthRequest, res: Response) => {
+  const result = await getDb().execute(`SELECT id, name, email, role, phone, avatar_url, created_at, last_login FROM users WHERE status = 'disabled' ORDER BY name`);
+  res.json(rows(result.rows));
+});
+
+// Disable an account (admin only) — blocks login and removes the member from every list and mailing
+router.patch('/:id/disable', authenticate, authorize('admin'), async (req: AuthRequest, res: Response) => {
+  if (Number(req.params.id) === req.user!.id) { res.status(400).json({ error: 'You cannot disable your own account' }); return; }
+  const db = getDb();
+  const user = row((await db.execute({ sql: 'SELECT id, status FROM users WHERE id = ?', args: [req.params.id] })).rows[0]);
+  if (!user) { res.status(404).json({ error: 'User not found' }); return; }
+  if (user.status !== 'active') { res.status(400).json({ error: 'Only active accounts can be disabled' }); return; }
+  await db.execute({ sql: `UPDATE users SET status = 'disabled' WHERE id = ?`, args: [req.params.id] });
+  res.json({ message: 'Account disabled' });
+});
+
+// Re-enable a disabled account (admin only)
+router.patch('/:id/enable', authenticate, authorize('admin'), async (req: AuthRequest, res: Response) => {
+  const db = getDb();
+  const user = row((await db.execute({ sql: 'SELECT id, status FROM users WHERE id = ?', args: [req.params.id] })).rows[0]);
+  if (!user) { res.status(404).json({ error: 'User not found' }); return; }
+  if (user.status !== 'disabled') { res.status(400).json({ error: 'Account is not disabled' }); return; }
+  await db.execute({ sql: `UPDATE users SET status = 'active' WHERE id = ?`, args: [req.params.id] });
+  res.json({ message: 'Account enabled' });
+});
+
 // Pending registrations (manager/admin)
 router.get('/pending', authenticate, authorize('manager', 'admin'), async (_req: AuthRequest, res: Response) => {
   const result = await getDb().execute(`SELECT id, name, email, phone, created_at FROM users WHERE status = 'pending' ORDER BY created_at ASC`);
