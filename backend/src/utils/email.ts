@@ -728,6 +728,35 @@ export async function sendNewMemberNotification(
   });
 }
 
+export async function sendVerificationCodeEmail(to: string, code: string): Promise<void> {
+  if (!process.env.RESEND_API_KEY) { console.warn('RESEND_API_KEY not set — skipping verification email'); return; }
+  const html = `<!DOCTYPE html>
+<html><head><meta charset="utf-8"></head>
+<body style="margin:0;padding:0;background:#f8fafc;font-family:system-ui,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;padding:32px 16px;">
+    <tr><td align="center">
+      <table width="520" cellpadding="0" cellspacing="0" style="max-width:520px;width:100%;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
+        <tr><td style="background:linear-gradient(135deg,#1e3a8a,#1d4ed8);padding:28px 32px;text-align:center;">
+          <p style="margin:0 0 4px;color:#93c5fd;font-size:13px;text-transform:uppercase;letter-spacing:0.05em;">Skyhawks Cricket Club</p>
+          <h1 style="margin:0;color:#fff;font-size:20px;font-weight:700;">Verify Your Email</h1>
+        </td></tr>
+        <tr><td style="padding:32px;">
+          <p style="margin:0 0 16px;color:#334155;">Welcome to Skyhawks!</p>
+          <p style="margin:0 0 24px;color:#64748b;line-height:1.6;">Use this code to verify your email address and continue your registration. It expires in <strong>10 minutes</strong>.</p>
+          <div style="text-align:center;margin-bottom:24px;">
+            <span style="display:inline-block;background:#eff6ff;color:#1e3a8a;font-weight:800;font-size:34px;letter-spacing:10px;padding:14px 22px 14px 32px;border-radius:12px;">${code}</span>
+          </div>
+          <p style="margin:0;color:#94a3b8;font-size:12px;">If you didn't try to register, you can safely ignore this email.</p>
+          <hr style="border:none;border-top:1px solid #f1f5f9;margin:24px 0 12px;">
+          <p style="margin:0;text-align:center;color:#cbd5e1;font-size:12px;">Skyhawks Cricket Club · skyhawkscricketclub.com</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body></html>`;
+  await resend.emails.send({ from: FROM, to, subject: `${code} is your Skyhawks verification code`, html });
+}
+
 export async function sendPasswordResetEmail(to: string, name: string, resetUrl: string): Promise<void> {
   if (!process.env.RESEND_API_KEY) { console.warn('RESEND_API_KEY not set — skipping reset email'); return; }
   const html = `<!DOCTYPE html>

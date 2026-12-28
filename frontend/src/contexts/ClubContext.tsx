@@ -10,6 +10,7 @@ interface ClubSettings {
   ground: string;
   logo_url: string | null;
   achievements: string[];
+  email_verification_enabled?: boolean;
   stats: { members: number; matches: number; wins: number };
 }
 

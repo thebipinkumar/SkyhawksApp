@@ -30,6 +30,16 @@ router.put('/', authenticate, authorize('admin'), async (req: AuthRequest, res: 
   res.json(settings);
 });
 
+// PATCH /settings/email-verification — toggle OTP email verification on registration (admin)
+router.patch('/email-verification', authenticate, authorize('admin'), async (req: AuthRequest, res: Response) => {
+  const enabled = req.body.email_verification_enabled ? 1 : 0;
+  await getDb().execute({
+    sql: `UPDATE club_settings SET email_verification_enabled=?, updated_at=CURRENT_TIMESTAMP WHERE id=1`,
+    args: [enabled],
+  });
+  res.json({ email_verification_enabled: enabled });
+});
+
 // PATCH /settings/avail-reminder — update availability reminder settings (admin)
 router.patch('/avail-reminder', authenticate, authorize('admin'), async (req: AuthRequest, res: Response) => {
   const { avail_reminder_enabled, avail_reminder_hour } = req.body;

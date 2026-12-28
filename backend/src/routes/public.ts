@@ -54,6 +54,7 @@ router.get('/about', async (_req: Request, res: Response) => {
     instagram_url: settings?.instagram_url || null,
     facebook_url:  settings?.facebook_url  || null,
     achievements:  JSON.parse((settings?.achievements as string) || '[]'),
+    email_verification_enabled: !!settings?.email_verification_enabled,
     stats: {
       members: Number((memberRow as any).n),
       matches: Number((matchRow as any).n),

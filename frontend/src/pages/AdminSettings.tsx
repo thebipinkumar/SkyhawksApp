@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, FormEvent } from 'react';
 import api from '../utils/api';
 import { useClub } from '../contexts/ClubContext';
-import { Settings, Upload, Trash2, Plus, X, Save, Image, GalleryHorizontal, Edit2, Check, Instagram, Facebook, Bell } from 'lucide-react';
+import { Settings, Upload, Trash2, Plus, X, Save, Image, GalleryHorizontal, Edit2, Check, Instagram, Facebook, Bell, ShieldCheck } from 'lucide-react';
 
 interface BannerImage { id: number; image_url: string; caption: string | null; sort_order: number; }
 
@@ -27,6 +27,11 @@ export default function AdminSettings() {
   const [reminderSaving, setReminderSaving]   = useState(false);
   const [reminderMsg, setReminderMsg]         = useState('');
 
+  // ── Registration security ──
+  const [verifyEnabled, setVerifyEnabled] = useState(false);
+  const [verifySaving, setVerifySaving]   = useState(false);
+  const [verifyMsg, setVerifyMsg]         = useState('');
+
   // ── Banner state ──
   const [banners, setBanners]                 = useState<BannerImage[]>([]);
   const [bannerUploading, setBannerUploading] = useState(false);
@@ -49,6 +54,7 @@ export default function AdminSettings() {
       });
       setLogoUrl(data.logo_url || null);
       setReminderEnabled(!!data.avail_reminder_enabled);
+      setVerifyEnabled(!!data.email_verification_enabled);
       setReminderHour(data.avail_reminder_hour ?? 10);
     });
     loadBanners();
@@ -103,6 +109,17 @@ export default function AdminSettings() {
       setTimeout(() => setReminderMsg(''), 3000);
     } catch { setReminderMsg('Failed to save.'); }
     finally { setReminderSaving(false); }
+  };
+
+  const handleSaveVerify = async () => {
+    setVerifySaving(true); setVerifyMsg('');
+    try {
+      await api.patch('/settings/email-verification', { email_verification_enabled: verifyEnabled });
+      refresh();
+      setVerifyMsg('Registration security saved!');
+      setTimeout(() => setVerifyMsg(''), 3000);
+    } catch { setVerifyMsg('Failed to save.'); }
+    finally { setVerifySaving(false); }
   };
 
   // ── Banners ──
@@ -302,6 +319,44 @@ export default function AdminSettings() {
           <button onClick={handleSaveReminder} disabled={reminderSaving}
             className="btn-primary flex items-center gap-2 text-sm">
             <Save size={14} /> {reminderSaving ? 'Saving…' : 'Save Notification Settings'}
+          </button>
+        </div>
+      </div>
+
+      {/* ── Registration Security ── */}
+      <div className="card space-y-4">
+        <h2 className="font-bold text-gray-900 flex items-center gap-2">
+          <ShieldCheck size={18} className="text-blue-600" /> Registration Security
+        </h2>
+        <p className="text-sm text-gray-500">
+          Require new members to verify their email address with a one-time code before they can register.
+        </p>
+
+        {verifyMsg && (
+          <div className={`rounded-lg p-3 text-sm ${verifyMsg.includes('Failed') ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700'}`}>
+            {verifyMsg}
+          </div>
+        )}
+
+        <label className="flex items-center gap-3 cursor-pointer">
+          <div
+            onClick={() => setVerifyEnabled(v => !v)}
+            className={`relative w-11 h-6 rounded-full transition-colors duration-200 cursor-pointer flex-shrink-0 ${verifyEnabled ? 'bg-blue-600' : 'bg-gray-300'}`}>
+            <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform duration-200 ${verifyEnabled ? 'translate-x-5' : 'translate-x-0'}`} />
+          </div>
+          <div>
+            <p className="text-sm font-medium text-gray-800">Email verification (OTP) for new registrations</p>
+            <p className="text-xs text-gray-500">
+              {verifyEnabled ? 'Enabled — new members must verify their email first' : 'Disabled — registration works as it does today'}
+            </p>
+          </div>
+        </label>
+        <p className="text-xs text-gray-400">Applies to new sign-ups only. Existing members and pending approvals are not affected.</p>
+
+        <div>
+          <button onClick={handleSaveVerify} disabled={verifySaving}
+            className="btn-primary flex items-center gap-2 text-sm">
+            <Save size={14} /> {verifySaving ? 'Saving…' : 'Save Registration Security'}
           </button>
         </div>
       </div>

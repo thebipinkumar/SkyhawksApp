@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
 import { getDb, row } from '../db/database.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'skyhawks-secret-key-2024';
@@ -48,6 +49,22 @@ export function authorize(...roles: string[]) {
     }
     next();
   };
+}
+
+export function signEmailVerifiedToken(email: string) {
+  return jwt.sign({ email, purpose: 'email_verified' }, JWT_SECRET, { expiresIn: '30m' });
+}
+
+export function isEmailVerifiedToken(token: unknown, email: string): boolean {
+  if (typeof token !== 'string') return false;
+  try {
+    const p = jwt.verify(token, JWT_SECRET) as any;
+    return p.purpose === 'email_verified' && p.email === email;
+  } catch { return false; }
+}
+
+export function hashVerificationCode(email: string, code: string) {
+  return crypto.createHmac('sha256', JWT_SECRET).update(`${email}:${code}`).digest('hex');
 }
 
 export function signToken(payload: { id: number; email: string; roles: string[]; name: string }) {

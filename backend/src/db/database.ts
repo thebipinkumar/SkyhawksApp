@@ -300,6 +300,18 @@ export async function initDb(): Promise<void> {
   try { await db.execute(`ALTER TABLE club_settings ADD COLUMN avail_reminder_hour INTEGER NOT NULL DEFAULT 10`); } catch { /* exists */ }
   try { await db.execute(`ALTER TABLE club_settings ADD COLUMN avail_reminder_last_sent TEXT`); } catch { /* exists */ }
 
+  // Migrate: email verification (OTP) for new registrations
+  try { await db.execute(`ALTER TABLE club_settings ADD COLUMN email_verification_enabled INTEGER NOT NULL DEFAULT 0`); } catch { /* exists */ }
+  await db.execute(`CREATE TABLE IF NOT EXISTS email_verifications (
+    email TEXT PRIMARY KEY,
+    code_hash TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_sent_at INTEGER NOT NULL,
+    window_start INTEGER NOT NULL,
+    send_count INTEGER NOT NULL DEFAULT 1
+  )`);
+
   // Migrate: add ball_type, attire, match_fee to matches + remove old match_type CHECK constraint
   try {
     await db.execute('SELECT ball_type FROM matches LIMIT 1');
